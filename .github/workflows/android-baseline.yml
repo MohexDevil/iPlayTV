@@ -1,8 +1,9 @@
-name: Android TV baseline APK
+name: iPlayTV 5 APK
 on:
   push:
     paths:
       - '.github/workflows/android-baseline.yml'
+      - 'scripts/apply-tv5.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,6 +12,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Fetch pinned upstream
         run: |
           git clone https://github.com/worstenbrood/chiaki-ng-androidtv.git source
@@ -18,6 +22,8 @@ jobs:
           git checkout bee80f334556d26f3f0734cb6c8cad224280cce8
           git submodule update --init external/chiaki-ng native/third-party/opus
           git -C external/chiaki-ng submodule update --init third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl
+      - name: Apply iPlayTV 5 source overlay
+        run: python3 scripts/apply-tv5.py source
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -36,22 +42,27 @@ jobs:
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
           test -f "$ANDROID_HOME/ndk/28.2.13676358/source.properties"
           test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
-      - name: Compile upstream test APK
+      - name: Compile iPlayTV 5 test APK
         working-directory: source
         run: sh gradlew assembleDebug -Pabis=arm64-v8a,armeabi-v7a --no-daemon --console=plain
       - name: Verify APK and record source
         run: |
           mkdir -p output
-          cp source/app/build/outputs/apk/debug/app-debug.apk output/chiaki-tv-baseline-debug.apk
-          unzip -l output/chiaki-tv-baseline-debug.apk | grep 'lib/arm64-v8a/'
-          unzip -l output/chiaki-tv-baseline-debug.apk | grep 'lib/armeabi-v7a/'
+          cp source/app/build/outputs/apk/debug/app-debug.apk output/iPlayTV5-0.1.0-universal-debug.apk
+          unzip -l output/iPlayTV5-0.1.0-universal-debug.apk | grep 'lib/arm64-v8a/'
+          unzip -l output/iPlayTV5-0.1.0-universal-debug.apk | grep 'lib/armeabi-v7a/'
           git -C source rev-parse HEAD > output/SOURCE.txt
           git -C source submodule status --recursive >> output/SOURCE.txt
           echo 'Source: https://github.com/worstenbrood/chiaki-ng-androidtv/tree/bee80f334556d26f3f0734cb6c8cad224280cce8' >> output/SOURCE.txt
-          echo 'Unmodified upstream baseline; AGPL-3.0-only with OpenSSL link exception; test signing only.' >> output/SOURCE.txt
+          echo 'iPlayTV 5 overlay; AGPL-3.0-only with OpenSSL link exception; test signing only.' >> output/SOURCE.txt
+          echo 'iPlay5 PSN design reference: https://github.com/MohexDevil/iPlay5/tree/0195c6ac318d9351f931309793585d8724c1fa20' >> output/SOURCE.txt
+          git rev-parse HEAD >> output/SOURCE.txt
+          cp scripts/apply-tv5.py output/
+          git -C source diff > output/upstream-changes.patch
+          cp -r source/app/src/main/res/values-pt-rBR output/
           (cd output && sha256sum *.apk > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: chiaki-tv-baseline-test
+          name: iPlayTV5-universal-test
           path: output/
           if-no-files-found: error

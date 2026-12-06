@@ -18,6 +18,8 @@ jobs:
           git checkout bee80f334556d26f3f0734cb6c8cad224280cce8
           git submodule update --init external/chiaki-ng native/third-party/opus
           git -C external/chiaki-ng submodule update --init third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -26,7 +28,11 @@ jobs:
           "$RUNNER_TEMP/protobuf-env/bin/pip" install protobuf
           echo "$RUNNER_TEMP/protobuf-env/bin" >> "$GITHUB_PATH"
           java -version
-          sdkmanager --install "platforms;android-35" "ndk;28.2.13676358" "cmake;3.22.1"
+          command -v sdkmanager
+          sdkmanager --version
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          test -f "$ANDROID_HOME/ndk/28.2.13676358/source.properties"
+          test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
       - name: Compile upstream test APK
         working-directory: source
         run: sh gradlew assembleDebug -Pabis=arm64-v8a,armeabi-v7a --no-daemon --console=plain

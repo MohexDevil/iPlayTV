@@ -1,0 +1,48 @@
+name: Android TV baseline APK
+on:
+  push:
+    paths:
+      - '.github/workflows/android-baseline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Fetch pinned upstream
+        run: |
+          git clone https://github.com/worstenbrood/chiaki-ng-androidtv.git source
+          cd source
+          git checkout bee80f334556d26f3f0734cb6c8cad224280cce8
+          git submodule update --init external/chiaki-ng native/third-party/opus
+          git -C external/chiaki-ng submodule update --init third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler python3-venv perl make ninja-build build-essential
+          python3 -m venv "$RUNNER_TEMP/protobuf-env"
+          "$RUNNER_TEMP/protobuf-env/bin/pip" install protobuf
+          echo "$RUNNER_TEMP/protobuf-env/bin" >> "$GITHUB_PATH"
+          java -version
+          sdkmanager --install "platforms;android-35" "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Compile upstream test APK
+        working-directory: source
+        run: sh gradlew assembleDebug -Pabis=arm64-v8a,armeabi-v7a --no-daemon --console=plain
+      - name: Verify APK and record source
+        run: |
+          mkdir -p output
+          cp source/app/build/outputs/apk/debug/app-debug.apk output/chiaki-tv-baseline-debug.apk
+          unzip -l output/chiaki-tv-baseline-debug.apk | grep 'lib/arm64-v8a/'
+          unzip -l output/chiaki-tv-baseline-debug.apk | grep 'lib/armeabi-v7a/'
+          git -C source rev-parse HEAD > output/SOURCE.txt
+          git -C source submodule status --recursive >> output/SOURCE.txt
+          echo 'Source: https://github.com/worstenbrood/chiaki-ng-androidtv/tree/bee80f334556d26f3f0734cb6c8cad224280cce8' >> output/SOURCE.txt
+          echo 'Unmodified upstream baseline; AGPL-3.0-only with OpenSSL link exception; test signing only.' >> output/SOURCE.txt
+          (cd output && sha256sum *.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chiaki-tv-baseline-test
+          path: output/
+          if-no-files-found: error

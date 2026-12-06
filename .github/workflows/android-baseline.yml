@@ -4,6 +4,8 @@ on:
     paths:
       - '.github/workflows/android-baseline.yml'
       - 'scripts/apply-tv5.py'
+      - 'scripts/apply-graphics.py'
+      - 'overlays/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +25,9 @@ jobs:
           git submodule update --init external/chiaki-ng native/third-party/opus
           git -C external/chiaki-ng submodule update --init third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl
       - name: Apply iPlayTV 5 source overlay
-        run: python3 scripts/apply-tv5.py source
+        run: |
+          python3 scripts/apply-tv5.py source
+          python3 scripts/apply-graphics.py source
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -48,16 +52,17 @@ jobs:
       - name: Verify APK and record source
         run: |
           mkdir -p output
-          cp source/app/build/outputs/apk/debug/app-debug.apk output/iPlayTV5-0.1.0-universal-debug.apk
-          unzip -l output/iPlayTV5-0.1.0-universal-debug.apk | grep 'lib/arm64-v8a/'
-          unzip -l output/iPlayTV5-0.1.0-universal-debug.apk | grep 'lib/armeabi-v7a/'
+          cp source/app/build/outputs/apk/debug/app-debug.apk output/iPlayTV5-0.2.0-universal-debug.apk
+          unzip -l output/iPlayTV5-0.2.0-universal-debug.apk | grep 'lib/arm64-v8a/'
+          unzip -l output/iPlayTV5-0.2.0-universal-debug.apk | grep 'lib/armeabi-v7a/'
           git -C source rev-parse HEAD > output/SOURCE.txt
           git -C source submodule status --recursive >> output/SOURCE.txt
           echo 'Source: https://github.com/worstenbrood/chiaki-ng-androidtv/tree/bee80f334556d26f3f0734cb6c8cad224280cce8' >> output/SOURCE.txt
           echo 'iPlayTV 5 overlay; AGPL-3.0-only with OpenSSL link exception; test signing only.' >> output/SOURCE.txt
           echo 'iPlay5 PSN design reference: https://github.com/MohexDevil/iPlay5/tree/0195c6ac318d9351f931309793585d8724c1fa20' >> output/SOURCE.txt
           git rev-parse HEAD >> output/SOURCE.txt
-          cp scripts/apply-tv5.py output/
+          cp scripts/apply-tv5.py scripts/apply-graphics.py output/
+          cp -r overlays output/
           git -C source diff > output/upstream-changes.patch
           cp -r source/app/src/main/res/values-pt-rBR output/
           (cd output && sha256sum *.apk > SHA256SUMS)
